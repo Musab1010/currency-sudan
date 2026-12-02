@@ -9,7 +9,6 @@ const PORT = process.env.PORT || 3000;
 
 app.use(cors());
 app.use(express.json());
-app.use(express.static("public"));
 
 // ============================================================
 // 📂 قراءة البيانات من الملفات
@@ -17,7 +16,6 @@ app.use(express.static("public"));
 
 const DATA_FILE = path.join(__dirname, "data.json");
 const RATES_FILE = path.join(__dirname, "data", "rates.json");
-const VISITORS_FILE = path.join(__dirname, "data", "visitors.json");
 
 // ✅ التأكد من وجود مجلد data
 const dataDir = path.join(__dirname, "data");
@@ -147,6 +145,7 @@ console.log("⏰ سيتم تحديث الأسعار تلقائياً كل ساع
 
 // ✅ جلب أسعار العملات
 app.get("/api/rates", (req, res) => {
+  res.set("Cache-Control", "public, max-age=60");
   try {
     const data = loadRatesData();
     res.json({ success: true, ...data });
@@ -156,137 +155,17 @@ app.get("/api/rates", (req, res) => {
   }
 });
 
-// ============================================================
-// 👥 نظام الزوار الوهميين
-// ============================================================
-
-// ✅ إنشاء ملف الزوار إذا لم يكن موجوداً
-if (!fs.existsSync(VISITORS_FILE)) {
-  const defaultVisitors = {
-    total: 1000,
-    today: 0,
-    date: new Date().toISOString().split('T')[0],
-    lastUpdate: new Date().toISOString()
-  };
-  fs.writeFileSync(VISITORS_FILE, JSON.stringify(defaultVisitors, null, 2));
-  console.log("✅ تم إنشاء ملف visitors.json");
-}
-
-// ✅ دالة للحصول على بيانات الزوار
-function getVisitors() {
-  try {
-    if (fs.existsSync(VISITORS_FILE)) {
-      const data = JSON.parse(fs.readFileSync(VISITORS_FILE, 'utf8'));
-      
-      const now = new Date();
-      const todayStr = now.toISOString().split('T')[0];
-      const savedDate = data.date || todayStr;
-      
-      if (savedDate !== todayStr) {
-        const yesterdayToday = data.today || 0;
-        data.total = (data.total || 0) + yesterdayToday;
-        data.today = 0;
-        data.date = todayStr;
-        data.lastUpdate = now.toISOString();
-        saveVisitors(data);
-        console.log(`📅 يوم جديد - تم إضافة ${yesterdayToday} إلى الإجمالي (الإجمالي: ${data.total})`);
-      }
-      
-      return data;
-    }
-  } catch (error) {
-    console.error('خطأ في قراءة بيانات الزوار:', error.message);
-  }
-  
-  const defaultData = {
-    total: 1000,
-    today: 0,
-    date: new Date().toISOString().split('T')[0],
-    lastUpdate: new Date().toISOString()
-  };
-  saveVisitors(defaultData);
-  return defaultData;
-}
-
-// ✅ دالة لحفظ بيانات الزوار
-function saveVisitors(data) {
-  try {
-    fs.writeFileSync(VISITORS_FILE, JSON.stringify(data, null, 2));
-  } catch (error) {
-    console.error('خطأ في حفظ بيانات الزوار:', error.message);
-  }
-}
-
-// ✅ تحديث الزوار كل ساعة
-function updateVisitors() {
-  const data = getVisitors();
-  const now = new Date();
-  const todayStr = now.toISOString().split('T')[0];
-  
-  if (data.date !== todayStr) {
-    const yesterdayToday = data.today || 0;
-    data.total = (data.total || 0) + yesterdayToday;
-    data.today = 0;
-    data.date = todayStr;
-    data.lastUpdate = now.toISOString();
-  }
-  
-  const numbers = [9, 14, 17];
-  const increase = numbers[Math.floor(Math.random() * numbers.length)];
-  
-  data.today = (data.today || 0) + increase;
-  data.lastUpdate = now.toISOString();
-  
-  saveVisitors(data);
-  console.log(`👥 تم تحديث الزوار: +${increase} (اليوم: ${data.today}, الإجمالي: ${data.total})`);
-}
-
-// ✅ تحديث الزوار كل ساعة
-setInterval(updateVisitors, 60 * 60 * 1000);
-setTimeout(updateVisitors, 5000);
-
-// ✅ API الزوار
-app.get('/api/visitors', (req, res) => {
-  const data = getVisitors();
-  res.json({
-    success: true,
-    total: data.total || 0,
-    today: data.today || 0,
-    lastUpdate: data.lastUpdate
-  });
-});
-
-console.log('👥 نظام الزوار الوهميين يعمل (تحديث كل ساعة: +9/14/17)');
-console.log('📊 بداية الإجمالي: 1000 زائر');
-console.log('📅 سيتم إضافة زوار اليوم إلى الإجمالي عند منتصف الليل');
+// ✅ فحص الصحة: استخدمه مع UptimeRobot (كل 5 دقائق) لإبقاء الخادم صاحيًا على Render
+app.get("/healthz", (req, res) => res.json({ ok: true, time: new Date().toISOString() }));
 
 // ============================================================
-// 📄 مسارات الملفات الثابتة لـ SEO
+// ↪️ هذا الخادم للـ API فقط: أي صفحة أخرى تُحوَّل (301) إلى الموقع الرئيسي على Vercel
 // ============================================================
 
-app.get("/sitemap.xml", (req, res) => {
-  res.sendFile(path.join(__dirname, "public", "sitemap.xml"));
-});
-
-app.get("/robots.txt", (req, res) => {
-  res.sendFile(path.join(__dirname, "public", "robots.txt"));
-});
-
-app.get("/ads.txt", (req, res) => {
-  res.sendFile(path.join(__dirname, "public", "ads.txt"));
-});
-
-app.get("/google*.html", (req, res) => {
-  const fileName = req.path.substring(1);
-  res.sendFile(path.join(__dirname, "public", fileName));
-});
-
-// ============================================================
-// 🏠 الصفحات
-// ============================================================
-
-app.get("/", (req, res) => {
-  res.sendFile(path.join(__dirname, "public", "index.html"));
+const SITE_URL = (process.env.SITE_URL || "https://currencysudan.vercel.app").replace(/\/+$/, "");
+app.get("*", (req, res) => {
+  if (req.path.startsWith("/api/") || req.path === "/healthz") return res.status(404).json({ success: false });
+  res.redirect(301, SITE_URL + req.originalUrl);
 });
 
 // ============================================================
