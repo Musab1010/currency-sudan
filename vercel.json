@@ -1,6 +1,12 @@
 {
   "cleanUrls": true,
   "trailingSlash": false,
+  "builds": [
+    {
+      "src": "api/page.js",
+      "use": "@vercel/node"
+    }
+  ],
   "rewrites": [
     { "source": "/", "destination": "/api/page?p=home" },
     { "source": "/usd", "destination": "/api/page?p=usd" },
