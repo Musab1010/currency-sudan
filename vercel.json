@@ -1,12 +1,25 @@
 {
-  "rewrites": [
+  "cleanUrls": true,
+  "trailingSlash": false,
+  "builds": [
     {
-      "source": "/api/rates",
-      "destination": "https://currency-sudan-fq69.onrender.com/api/rates"
-    },
-    {
-      "source": "/api/visitors",
-      "destination": "https://currency-sudan-fq69.onrender.com/api/visitors"
+      "src": "api/page.js",
+      "use": "@vercel/node"
     }
+  ],
+  "rewrites": [
+    { "source": "/", "destination": "/api/page?p=home" },
+    { "source": "/usd", "destination": "/api/page?p=usd" },
+    { "source": "/sar", "destination": "/api/page?p=sar" },
+    { "source": "/aed", "destination": "/api/page?p=aed" },
+    { "source": "/eur", "destination": "/api/page?p=eur" },
+    { "source": "/egp", "destination": "/api/page?p=egp" },
+    { "source": "/qar", "destination": "/api/page?p=qar" },
+    { "source": "/methodology", "destination": "/api/page?p=methodology" },
+    { "source": "/sitemap.xml", "destination": "/api/page?p=sitemap" },
+    { "source": "/robots.txt", "destination": "/api/page?p=robots" },
+    { "source": "/llms.txt", "destination": "/api/page?p=llms" },
+    { "source": "/rates.json", "destination": "/api/page?p=json" },
+    { "source": "/api/rates", "destination": "https://currency-sudan-fq69.onrender.com/api/rates" }
   ]
 }
